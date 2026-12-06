@@ -55,7 +55,7 @@
   {
     "label": "Serial monitor",
     "command": "picocom",
-    "args": ["-b", "9600", "/dev/ttyUSB0"],
+    "args": ["-b", "9600", "/dev/ttyACM0"],
     "reveal": "always",
     "use_new_terminal": true,
     "allow_concurrent_runs": true

@@ -10,7 +10,9 @@
 #     make                  build every sketch
 #     make blink            build one
 #     make flash-blink      build, verify and flash one
+#     make ocd-flash-blink  flash one via OpenOCD (recovery; see README)
 #     make flash            flash $(SKETCH) (default: $(SKETCH))
+#     make ocd-flash        OpenOCD-flash $(SKETCH)
 #     make list             show discovered sketches
 #     make probe            identify the attached ST-Link and chip
 #     make clean            remove all build output
@@ -31,10 +33,20 @@ SKETCH_DIRS := $(sort $(foreach d,$(wildcard */) $(wildcard modules/*/), \
 SKETCHES := $(foreach d,$(SKETCH_DIRS),$(call dirname,$(d)))
 sketchdir = $(filter $(1)/ %/$(1)/,$(SKETCH_DIRS))
 
+# OpenOCD invocation for the ocd-flash-* recovery targets. CPUTAPID 0 accepts
+# any TAP ID; NRST is not wired to the ST-Link, so no hardware reset line.
+OPENOCD := openocd -f interface/stlink.cfg -c "set CPUTAPID 0" \
+             -f target/stm32f1x.cfg -c "reset_config none separate"
+
+# A sketch may ship a fqbn-options.txt (e.g. "usb=CDCgen") appended to the
+# FQBN to enable core options. USB CDC makes `Serial` the USB serial port;
+# without it the Blue Pill's USB port is dead and the host fails to enumerate.
+fqbn = $(FQBN)$(if $(wildcard $(call sketchdir,$(1))fqbn-options.txt),$(strip ,$(file <$(call sketchdir,$(1))fqbn-options.txt)))
+
 # Sketch used by the bare `flash` and `check` targets.
 SKETCH ?= $(firstword $(SKETCHES))
 
-.PHONY: all list probe clean flash check
+.PHONY: all list probe clean flash check ocd-flash
 
 all: $(SKETCHES)
 
@@ -51,8 +63,8 @@ extra_flags = $(strip \
 
 # Per-sketch build, check and flash targets.
 define SKETCH_RULES
-$(BUILD_DIR)/$(1)/$(1).ino.bin: $(wildcard $(call sketchdir,$(1))*.ino $(call sketchdir,$(1))*.h $(call sketchdir,$(1))*.cpp $(call sketchdir,$(1))*.c $(call sketchdir,$(1))build-flags.txt)
-	arduino-cli compile -b "$(FQBN)" --output-dir $(BUILD_DIR)/$(1) $(if $(call extra_flags,$(1)),--build-property "compiler.cpp.extra_flags=$(call extra_flags,$(1))") $(call sketchdir,$(1))
+$(BUILD_DIR)/$(1)/$(1).ino.bin: $(wildcard $(call sketchdir,$(1))*.ino $(call sketchdir,$(1))*.h $(call sketchdir,$(1))*.cpp $(call sketchdir,$(1))*.c $(call sketchdir,$(1))build-flags.txt $(wildcard $(call sketchdir,$(1))fqbn-options.txt))
+	arduino-cli compile -b "$(call fqbn,$(1))" --output-dir $(BUILD_DIR)/$(1) $(if $(call extra_flags,$(1)),--build-property "compiler.cpp.extra_flags=$(call extra_flags,$(1))") $(call sketchdir,$(1))
 
 .PHONY: $(1) check-$(1) flash-$(1)
 
@@ -63,6 +75,12 @@ check-$(1): $(BUILD_DIR)/$(1)/$(1).ino.bin
 
 flash-$(1): check-$(1)
 	st-flash --reset write $(BUILD_DIR)/$(1)/$(1).ino.bin $(FLASH_ADDR)
+
+# Recovery path for when st-flash fails (see README "Recovery"). Hold RESET
+# on the board, run this, and release RESET just after it starts.
+.PHONY: ocd-flash-$(1)
+ocd-flash-$(1): check-$(1)
+	$(OPENOCD) -c "program $(BUILD_DIR)/$(1)/$(1).ino.bin $(FLASH_ADDR) verify reset exit"
 endef
 
 $(foreach s,$(SKETCHES),$(eval $(call SKETCH_RULES,$(s))))
@@ -70,6 +88,7 @@ $(foreach s,$(SKETCHES),$(eval $(call SKETCH_RULES,$(s))))
 # Convenience aliases for the default sketch.
 check: check-$(SKETCH)
 flash: flash-$(SKETCH)
+ocd-flash: ocd-flash-$(SKETCH)
 
 list:
 	@printf '%s\n' $(SKETCHES) | sed 's/^/  /'
