@@ -3,6 +3,59 @@
 Projects with the STM32F103C8T6 board
 Memory specs: 20 KiB SRAM, 64 KiB flash
 
+## Toolchain: STM32 core and STM32Tools
+
+Builds use `arduino-cli` with the STM32duino core
+(`STMicroelectronics:stm32`, currently 3.1.0). The core pulls in its tool
+packages as dependencies, including **STM32Tools** (currently 2.5.1): the
+upload wrappers (`stm32CubeProg.sh`, `hid-flash`, `maple_upload`, `dfu-util`)
+and the Linux udev rules. They land in
+`~/.arduino15/packages/STMicroelectronics/tools/STM32Tools/<version>/`.
+
+STM32Tools is not installed on its own; installing or upgrading the core
+installs the STM32Tools version that core release requires.
+
+First install:
+```sh
+# Register the STM32duino board index (once)
+arduino-cli config add board_manager.additional_urls \
+  https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
+
+arduino-cli core update-index
+arduino-cli core install STMicroelectronics:stm32   # also installs STM32Tools
+
+# udev rules for the Maple DFU and HID bootloaders (see PROG_USB.md),
+# and adds you to the dialout group
+cd ~/.arduino15/packages/STMicroelectronics/tools/STM32Tools/*/linux   # the single installed version
+./install.sh
+sudo cp 99-stm32_hid_bl.rules /etc/udev/rules.d/   # install.sh skips this one
+sudo udevadm control --reload-rules
+```
+
+If `arduino-cli` prints `missing package index for STMicroelectronics:stm32`,
+the board index URL above is not registered: it then cannot see newer
+releases and wrongly reports the core as up to date. Run the
+`config add` line, then `update-index`.
+
+Update:
+```sh
+arduino-cli core update-index
+arduino-cli core list                              # Installed vs Latest
+arduino-cli core upgrade STMicroelectronics:stm32  # brings the matching STM32Tools
+ls ~/.arduino15/packages/STMicroelectronics/tools/STM32Tools/
+```
+
+The upgrade replaces the core and uninstalls tool versions the new core no
+longer needs (e.g. 3.0.0 → 3.1.0 swapped STM32Tools 2.5.0 for 2.5.1), so
+paths containing a tool version change. Rerun the udev steps from the new
+version's `linux/` directory if the rules changed. To go back to a specific
+release, install it explicitly, e.g.
+`arduino-cli core install STMicroelectronics:stm32@3.0.0`.
+
+STM32CubeProgrammer (used by `upload_method=swdMethod`/`serialMethod`) is a
+separate download from ST and is not part of STM32Tools; this repo flashes
+with `st-flash`/OpenOCD instead (see below).
+
 ## Check ST-Link connection
 ```sh
 # Probe the ST-Link connection

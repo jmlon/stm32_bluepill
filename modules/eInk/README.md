@@ -129,6 +129,11 @@ of the SRAM for the application. Three-color panels need two buffers
 
 ### SPI on STM32 core 3.0.0
 
+> **Fixed in core 3.1.0.** `SPIClass::begin()` now calls `spi_init()`
+> unconditionally, so `SPI.begin()` always brings SPI1 up. Confirmed on
+> hardware: `eInkRTCClock` runs on 3.1.0 with the workaround below commented
+> out. The workaround is only needed on 3.0.0; it stays harmless on 3.1.0.
+
 STM32 Arduino core **3.0.0 never initialises SPI when a sketch asks for the
 default settings**, which makes a correctly wired panel look completely dead.
 

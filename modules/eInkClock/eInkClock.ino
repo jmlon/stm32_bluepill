@@ -361,9 +361,9 @@ void setup() {
   // this the SPI1 clock is never gated on, PA5/PA6/PA7 stay floating inputs,
   // and the first transfer spins forever in spi_com.c's untimed
   // while (!LL_SPI_IsActiveFlag_TXE(...)). See ../eInk/README.md.
-  SPI.begin();
-  SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE1));
-  SPI.endTransaction();
+  // SPI.begin();
+  // SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE1));
+  // SPI.endTransaction();
 
   rtcReady = rtcBegin();
 

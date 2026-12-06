@@ -288,13 +288,6 @@ void setup() {
   Serial.begin(115200);
   while (!Serial && millis() < 3000); // Wait up to 3s for Serial Monitor
 
-  // Workaround for STM32 core 3.0.0 never initialising SPI at default
-  // settings (SPI1 clock never gated on, first transfer hangs). See
-  // ../eInk/README.md and ../eInkClock/eInkClock.ino.
-  SPI.begin();
-  SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE1));
-  SPI.endTransaction();
-
   // 1. Setup Switch Pin
   pinMode(SW_PIN, INPUT_PULLUP);
 
